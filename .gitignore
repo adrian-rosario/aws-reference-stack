@@ -1,0 +1,20 @@
+# Compiled output (CDK runs TypeScript via ts-node; no committed JS)
+*.js
+!jest.config.js
+*.d.ts
+
+# Dependencies
+node_modules
+
+# CDK
+.cdk.staging
+cdk.out
+# Cached context embeds the AWS account id in its keys — never publish it.
+cdk.context.json
+
+# macOS
+.DS_Store
+
+# Private build plans — not published (ignored by folder and by suffix)
+build-plans/
+*.plan.md

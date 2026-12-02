@@ -1,0 +1,11 @@
+{
+  "app": "npx ts-node --prefer-ts-exts bin/aws-reference-stack.ts",
+  "watch": {
+    "include": ["**"],
+    "exclude": ["README.md", "cdk*.json", "**/*.d.ts", "**/*.js", "node_modules", "test"]
+  },
+  "context": {
+    "comment": "natGateways controls the main hourly cost. 0 = free network-only deploy for a quick verify; 1 = a real egress path for private subnets (later milestones). Override with: cdk deploy -c natGateways=0",
+    "natGateways": 1
+  }
+}

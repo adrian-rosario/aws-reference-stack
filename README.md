@@ -1,0 +1,105 @@
+# aws-reference-stack
+
+A small, production-shaped AWS reference architecture, defined as code with the **AWS CDK (TypeScript)** —
+a secure, observable, CI/CD-delivered cloud service built from nothing but code. It's deliberately compact
+and legible: enough real infrastructure to show the full lifecycle, little enough to read in one sitting
+and tear down for pennies.
+
+> **Status:** M0 — network foundation (VPC) + CI + tests. Compute, data, delivery, and observability land
+> in the milestones below.
+
+## Why this exists
+
+"Can design and operate cloud infrastructure as code" is easy to claim and hard to show, because real
+infrastructure usually lives in private repos. This is a public, self-contained stand-in: the same shape
+as a production service — network, compute, data, edge delivery, security, and observability — assembled
+with CDK, tested, and wired to CI, so the work can speak for itself.
+
+## Architecture
+
+```mermaid
+flowchart TB
+    subgraph edge[Edge]
+        CF[CloudFront + WAF]
+    end
+    subgraph vpc[VPC - 2 AZs]
+        subgraph public[Public subnets]
+            ALB[Application Load Balancer]
+        end
+        subgraph private[Private subnets]
+            FARGATE[ECS Fargate service]
+            DB[(Aurora Serverless v2)]
+        end
+    end
+    OBS[CloudWatch alarms + dashboard]
+
+    CF --> ALB --> FARGATE --> DB
+    FARGATE -.metrics/logs.-> OBS
+
+    classDef done fill:#dff5e1,stroke:#2e7d32;
+    classDef planned fill:#f3f3f3,stroke:#9e9e9e,stroke-dasharray:4 3;
+    class vpc,public,private done;
+    class edge,CF,ALB,FARGATE,DB,OBS planned;
+```
+
+Solid = built (the VPC). Dashed = planned milestones. Everything internet-facing sits in public subnets;
+compute and data sit private and reach out through NAT, never directly reachable.
+
+### Design decisions
+
+- **CDK (TypeScript), not console clicks or copy-pasted templates.** The whole environment is one typed,
+  reviewable, testable program. Infrastructure changes go through PRs and CI like any other code.
+- **Two AZs** — genuinely multi-AZ without doubling the bill.
+- **Public/private split** — only the load balancer is reachable from the internet; compute and data are
+  private-with-egress.
+- **NAT is a knob.** NAT gateways are the main hourly cost, so `natGateways` is a context value: `0` for a
+  free, network-only deploy to verify and tear down, `1` once compute needs egress.
+- **Nothing hardcoded.** Account and region come from the deploy-time CLI profile; no secrets, no account
+  IDs in the repo.
+- **Built to tear down.** Data resources (later milestones) use `RemovalPolicy.DESTROY` so a demo deploy
+  cleans up completely — no orphaned, billable resources.
+
+## Build & test (no AWS account needed)
+
+```sh
+npm install
+npm run build        # tsc
+npm test             # jest + CDK assertions (fine-grained template tests)
+npx cdk synth        # assemble to CloudFormation — proves it's valid, deploys nothing
+```
+
+`cdk synth` and the tests need **no AWS credentials**, which is also what CI runs on every change.
+
+## Deploy, verify, and tear down
+
+Deploying is optional — the code, tests, and synth output stand on their own — but the stack is built to be
+deployed cheaply and removed the same day:
+
+```sh
+# one-time per account/region:
+npx cdk bootstrap
+
+# free, network-only verify (no NAT, no hourly charge):
+npx cdk deploy -c natGateways=0
+
+# ... confirm the VPC/subnets exist in the console, then:
+npx cdk destroy
+```
+
+A NAT-less deploy (`-c natGateways=0`) creates only a VPC and subnets, which carry no hourly cost, so a
+verify-then-destroy run is effectively free. With `natGateways=1` (the default, for later compute
+milestones), a NAT gateway bills by the hour — deploy, verify, and `cdk destroy` in the same session to keep
+it to pennies.
+
+## Roadmap
+
+- **M0 — Network foundation.** VPC (2 AZs, public + private), cost knob, CI, template tests. ✅
+- **M1 — Compute.** ECS Fargate service behind an ALB in the private subnets.
+- **M2 — Data.** Aurora Serverless v2 (teardown-safe).
+- **M3 — Delivery & edge security.** CloudFront + ACM + WAF (rate limiting) in front of the ALB.
+- **M4 — Observability.** CloudWatch alarms + a dashboard, as code.
+- **M5 — Delivery pipeline & docs.** CI deploy to a `dev` environment, parameterized `prod`, diagram polish.
+
+## License
+
+MIT — see [LICENSE](LICENSE).
