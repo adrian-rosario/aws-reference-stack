@@ -50,6 +50,10 @@ export class Compute extends Construct {
       memoryLimitMiB: 512,
       desiredCount: props.desiredCount ?? 1,
       publicLoadBalancer: true,
+      // Don't open the ALB to 0.0.0.0/0. The ALB is internet-facing, but M3 (Delivery) locks its security
+      // group to CloudFront's origin-facing range, so traffic must come through CloudFront + WAF. Until M3
+      // composes on, the ALB has no public ingress by design.
+      openListener: false,
       // Production hygiene for deploys: fail fast and roll back a broken release instead of waiting
       // out the ~3h default, and never drop below the desired count while rolling (start the new task
       // before draining the old). maxHealthyPercent 200 gives room for one extra task during a deploy.

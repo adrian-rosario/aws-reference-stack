@@ -5,8 +5,10 @@ a secure, observable, CI/CD-delivered cloud service built from nothing but code.
 and legible: enough real infrastructure to show the full lifecycle, little enough to read in one sitting
 and tear down for pennies.
 
-> **Status:** M2 — network (VPC) + compute (Fargate behind an ALB) + data (Aurora Serverless v2) + CI +
-> tests. Delivery (edge/WAF) and observability land in the milestones below.
+> **Status:** M3 — network (VPC) + compute (Fargate/ALB) + data (Aurora Serverless v2) + delivery
+> (CloudFront + WAF, origin locked) + CI + tests. Observability lands in the milestone below.
+>
+> Deploy in **us-east-1** (the CloudFront-scoped WAF web ACL is a us-east-1 global resource).
 
 ## Why this exists
 
@@ -38,14 +40,14 @@ flowchart TB
 
     classDef done fill:#dff5e1,stroke:#2e7d32;
     classDef planned fill:#f3f3f3,stroke:#9e9e9e,stroke-dasharray:4 3;
-    class vpc,public,private,ALB,FARGATE,DB done;
-    class edge,CF,OBS planned;
+    class vpc,public,private,ALB,FARGATE,DB,edge,CF done;
+    class OBS planned;
 ```
 
-Solid = built (VPC + compute + data: ALB, Fargate service, Aurora Serverless v2). Dashed = planned
-milestones. Everything internet-facing sits in public subnets; compute and data sit private and reach out
-through NAT, never directly reachable. The database accepts connections only from the Fargate service's
-security group.
+Solid = built (edge + VPC + compute + data: CloudFront/WAF, ALB, Fargate service, Aurora Serverless v2).
+Dashed = planned. Viewers reach only CloudFront (HTTPS); WAF rate-limits at the edge; the ALB's security
+group is locked to CloudFront's origin-facing range, so it can't be hit directly. Compute and data sit in
+private subnets, and the database accepts connections only from the Fargate service's security group.
 
 ### Design decisions
 
@@ -101,7 +103,9 @@ teardown-safe (`RemovalPolicy.DESTROY`, no deletion protection), so destroy leav
   least-privilege task role, deployment circuit breaker + rolling-deploy health limits. ✅
 - **M2 — Data.** Aurora Serverless v2 (PostgreSQL, 0.5–1 ACU) in the private subnets, generated credentials
   in Secrets Manager, reachable only from the Fargate service, encrypted and teardown-safe. ✅
-- **M3 — Delivery & edge security.** CloudFront + ACM + WAF (rate limiting) in front of the ALB.
+- **M3 — Delivery & edge security.** CloudFront in front of the ALB (viewers HTTPS, dynamic/uncached), a
+  WAF web ACL rate-limiting per IP, the ALB locked to CloudFront's origin-facing range, and optional
+  custom domain + ACM cert via context (`-c domainName=... -c certificateArn=...`). ✅
 - **M4 — Observability.** CloudWatch alarms + a dashboard, as code.
 - **M5 — Delivery pipeline & docs.** CI deploy to a `dev` environment, parameterized `prod`, diagram polish.
 

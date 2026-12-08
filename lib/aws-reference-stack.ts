@@ -3,6 +3,7 @@ import { Construct } from "constructs";
 import { Network } from "./network";
 import { Compute } from "./compute";
 import { Data } from "./data";
+import { Delivery } from "./delivery";
 
 /**
  * The reference stack. It composes the network foundation and the compute tier onto one VPC; later
@@ -26,8 +27,15 @@ export class AwsReferenceStack extends Stack {
     // M2 — data: Aurora Serverless v2 in the private subnets, reachable only from the Fargate service.
     new Data(this, "Data", { vpc: network.vpc, client: compute.service.service });
 
+    // M3 — delivery + edge security: CloudFront + WAF (rate limiting) in front of the ALB, origin locked
+    // to CloudFront. Optional custom domain + ACM cert come from context (domainName / certificateArn).
+    new Delivery(this, "Delivery", {
+      loadBalancer: compute.service.loadBalancer,
+      domainName: this.node.tryGetContext("domainName"),
+      certificateArn: this.node.tryGetContext("certificateArn"),
+    });
+
     // Later milestones build on the same VPC:
-    //   M3 delivery — CloudFront + ACM + WAF (rate limiting) in front of the ALB
     //   M4 observe  — CloudWatch alarms + a dashboard, as code
   }
 }
