@@ -5,8 +5,8 @@ a secure, observable, CI/CD-delivered cloud service built from nothing but code.
 and legible: enough real infrastructure to show the full lifecycle, little enough to read in one sitting
 and tear down for pennies.
 
-> **Status:** M1 — network foundation (VPC) + compute (Fargate behind an ALB) + CI + tests. Data, delivery,
-> and observability land in the milestones below.
+> **Status:** M2 — network (VPC) + compute (Fargate behind an ALB) + data (Aurora Serverless v2) + CI +
+> tests. Delivery (edge/WAF) and observability land in the milestones below.
 
 ## Why this exists
 
@@ -38,13 +38,14 @@ flowchart TB
 
     classDef done fill:#dff5e1,stroke:#2e7d32;
     classDef planned fill:#f3f3f3,stroke:#9e9e9e,stroke-dasharray:4 3;
-    class vpc,public,private,ALB,FARGATE done;
-    class edge,CF,DB,OBS planned;
+    class vpc,public,private,ALB,FARGATE,DB done;
+    class edge,CF,OBS planned;
 ```
 
-Solid = built (VPC + compute: ALB and Fargate service). Dashed = planned milestones. Everything
-internet-facing sits in public subnets; compute and data sit private and reach out through NAT, never
-directly reachable.
+Solid = built (VPC + compute + data: ALB, Fargate service, Aurora Serverless v2). Dashed = planned
+milestones. Everything internet-facing sits in public subnets; compute and data sit private and reach out
+through NAT, never directly reachable. The database accepts connections only from the Fargate service's
+security group.
 
 ### Design decisions
 
@@ -88,16 +89,18 @@ npx cdk destroy
 ```
 
 A NAT-less deploy (`-c natGateways=0`) creates only a VPC and subnets, which carry no hourly cost, so a
-verify-then-destroy run is effectively free. With `natGateways=1` (the default, for later compute
-milestones), a NAT gateway bills by the hour — deploy, verify, and `cdk destroy` in the same session to keep
-it to pennies.
+verify-then-destroy run is effectively free. A full deploy (the default `natGateways=1`, needed so the
+Fargate tasks can pull their image) bills by the hour for the NAT gateway and the Aurora Serverless v2 floor
+(~0.5 ACU), so the pattern is: deploy, verify, and `cdk destroy` in the same session. Everything is
+teardown-safe (`RemovalPolicy.DESTROY`, no deletion protection), so destroy leaves nothing billable behind.
 
 ## Roadmap
 
 - **M0 — Network foundation.** VPC (2 AZs, public + private), cost knob, CI, template tests. ✅
 - **M1 — Compute.** ECS Fargate service (0.25 vCPU) behind a public ALB, tasks in the private subnets,
   least-privilege task role, deployment circuit breaker + rolling-deploy health limits. ✅
-- **M2 — Data.** Aurora Serverless v2 (teardown-safe).
+- **M2 — Data.** Aurora Serverless v2 (PostgreSQL, 0.5–1 ACU) in the private subnets, generated credentials
+  in Secrets Manager, reachable only from the Fargate service, encrypted and teardown-safe. ✅
 - **M3 — Delivery & edge security.** CloudFront + ACM + WAF (rate limiting) in front of the ALB.
 - **M4 — Observability.** CloudWatch alarms + a dashboard, as code.
 - **M5 — Delivery pipeline & docs.** CI deploy to a `dev` environment, parameterized `prod`, diagram polish.
