@@ -1,10 +1,11 @@
 import { Stack, StackProps } from "aws-cdk-lib";
 import { Construct } from "constructs";
 import { Network } from "./network";
+import { Compute } from "./compute";
 
 /**
- * The reference stack. It currently stands up the network foundation; later milestones compose
- * compute, data, delivery and observability onto the same VPC (see build-plans/roadmap).
+ * The reference stack. It composes the network foundation and the compute tier onto one VPC; later
+ * milestones add data, delivery and observability (see build-plans/roadmap).
  */
 export class AwsReferenceStack extends Stack {
   constructor(scope: Construct, id: string, props?: StackProps) {
@@ -17,11 +18,13 @@ export class AwsReferenceStack extends Stack {
       natGateways: natContext !== undefined ? Number(natContext) : 1,
     });
 
-    // Later milestones build on network.vpc:
-    //   M1 compute  — ECS Fargate service behind an ALB in the private subnets
+    // M1 — compute: a Fargate service behind a public ALB, tasks in the private subnets.
+    // (A real deploy needs natGateways >= 1 so tasks can pull their image.)
+    new Compute(this, "Compute", { vpc: network.vpc });
+
+    // Later milestones build on the same VPC:
     //   M2 data     — Aurora Serverless v2 (RemovalPolicy.DESTROY, so the demo tears down clean)
     //   M3 delivery — CloudFront + ACM + WAF (rate limiting) in front of the ALB
     //   M4 observe  — CloudWatch alarms + a dashboard, as code
-    void network;
   }
 }

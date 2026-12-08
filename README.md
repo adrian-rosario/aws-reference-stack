@@ -5,8 +5,8 @@ a secure, observable, CI/CD-delivered cloud service built from nothing but code.
 and legible: enough real infrastructure to show the full lifecycle, little enough to read in one sitting
 and tear down for pennies.
 
-> **Status:** M0 — network foundation (VPC) + CI + tests. Compute, data, delivery, and observability land
-> in the milestones below.
+> **Status:** M1 — network foundation (VPC) + compute (Fargate behind an ALB) + CI + tests. Data, delivery,
+> and observability land in the milestones below.
 
 ## Why this exists
 
@@ -38,12 +38,13 @@ flowchart TB
 
     classDef done fill:#dff5e1,stroke:#2e7d32;
     classDef planned fill:#f3f3f3,stroke:#9e9e9e,stroke-dasharray:4 3;
-    class vpc,public,private done;
-    class edge,CF,ALB,FARGATE,DB,OBS planned;
+    class vpc,public,private,ALB,FARGATE done;
+    class edge,CF,DB,OBS planned;
 ```
 
-Solid = built (the VPC). Dashed = planned milestones. Everything internet-facing sits in public subnets;
-compute and data sit private and reach out through NAT, never directly reachable.
+Solid = built (VPC + compute: ALB and Fargate service). Dashed = planned milestones. Everything
+internet-facing sits in public subnets; compute and data sit private and reach out through NAT, never
+directly reachable.
 
 ### Design decisions
 
@@ -94,7 +95,8 @@ it to pennies.
 ## Roadmap
 
 - **M0 — Network foundation.** VPC (2 AZs, public + private), cost knob, CI, template tests. ✅
-- **M1 — Compute.** ECS Fargate service behind an ALB in the private subnets.
+- **M1 — Compute.** ECS Fargate service (0.25 vCPU) behind a public ALB, tasks in the private subnets,
+  least-privilege task role, deployment circuit breaker + rolling-deploy health limits. ✅
 - **M2 — Data.** Aurora Serverless v2 (teardown-safe).
 - **M3 — Delivery & edge security.** CloudFront + ACM + WAF (rate limiting) in front of the ALB.
 - **M4 — Observability.** CloudWatch alarms + a dashboard, as code.
