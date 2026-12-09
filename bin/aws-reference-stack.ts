@@ -11,5 +11,6 @@ new AwsReferenceStack(app, "AwsReferenceStack", {
     region: process.env.CDK_DEFAULT_REGION,
   },
   description:
-    "Reference AWS platform, as code (network layer; compute, data, delivery and observability to follow).",
+    "Reference AWS platform, as code: network, compute (Fargate/ALB), data (Aurora Serverless v2), " +
+    "delivery (CloudFront/WAF) and observability, with dev/prod sizing and an OIDC deploy pipeline.",
 });

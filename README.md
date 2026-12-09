@@ -96,6 +96,37 @@ Fargate tasks can pull their image) bills by the hour for the NAT gateway and th
 (~0.5 ACU), so the pattern is: deploy, verify, and `cdk destroy` in the same session. Everything is
 teardown-safe (`RemovalPolicy.DESTROY`, no deletion protection), so destroy leaves nothing billable behind.
 
+## Environments & CI/CD
+
+One stack, two shapes. `-c env=dev|prod` (default `dev`) selects the sizing in `lib/config.ts`:
+
+| | NAT gateways | Fargate tasks | Aurora max (ACU) | WAF rate limit |
+|---|---|---|---|---|
+| **dev** | 1 (cheap) | 1 | 1 | 1000 / 5 min |
+| **prod** | 2 (one per AZ) | 2 | 4 | 2000 / 5 min |
+
+```sh
+npx cdk deploy -c env=prod     # resilient sizing
+npx cdk deploy -c env=dev      # the default
+```
+
+Every resource is tagged `environment` and `project`. An unknown env name fails loudly rather than
+silently deploying something unintended.
+
+**Deploys run from GitHub Actions with no long-lived AWS keys** (`.github/workflows/deploy.yml`). It's a
+manual `workflow_dispatch` that picks the environment, runs build + tests, then assumes an IAM role via
+**GitHub OIDC** — there is no access key stored anywhere. To wire it up:
+
+1. Create an IAM role whose trust policy allows this repo (and branch) to assume it through GitHub's OIDC
+   provider, scoped to the permissions `cdk deploy` needs.
+2. Put its ARN in the repo **variable** `AWS_DEPLOY_ROLE_ARN` (a role ARN is not a secret).
+3. Gate `prod` with required reviewers in the repo's **Environments** settings.
+4. Before production use, pin the workflow's actions to commit SHAs (a workflow that can assume AWS
+   credentials is a supply-chain target — noted in the workflow).
+
+> _Deployed-stack screenshot (the `*-overview` CloudWatch dashboard) goes in `docs/` after the first real
+> deploy — captured, not mocked._
+
 ## Roadmap
 
 - **M0 — Network foundation.** VPC (2 AZs, public + private), cost knob, CI, template tests. ✅
@@ -109,7 +140,8 @@ teardown-safe (`RemovalPolicy.DESTROY`, no deletion protection), so destroy leav
 - **M4 — Observability.** CloudWatch alarms (ALB 5xx, unhealthy targets [fail-closed], p95 latency, DB
   connections) on one SNS topic, and a dashboard covering all four tiers, as code. Subscribe an email with
   `-c alarmEmail=you@example.com`. ✅
-- **M5 — Delivery pipeline & docs.** CI deploy to a `dev` environment, parameterized `prod`, diagram polish.
+- **M5 — Delivery pipeline & docs.** `dev`/`prod` env parameterization (`-c env=`), a GitHub Actions deploy
+  workflow that assumes an IAM role via OIDC (no stored keys), resource tagging, and docs. ✅
 
 ## License
 

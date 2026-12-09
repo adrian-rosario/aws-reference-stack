@@ -1,0 +1,50 @@
+name: deploy
+
+# Manual, deliberate deploys. Pick the environment; prod should be gated by required reviewers in the
+# repo's GitHub Environment settings. No long-lived AWS keys: the job assumes an IAM role via GitHub OIDC.
+on:
+  workflow_dispatch:
+    inputs:
+      environment:
+        description: "Target environment"
+        type: choice
+        options: [dev, prod]
+        default: dev
+
+permissions:
+  id-token: write # mint the OIDC token used to assume the AWS role
+  contents: read
+
+concurrency:
+  group: deploy-${{ github.event.inputs.environment }}
+  cancel-in-progress: false # never cancel a deploy mid-flight
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    # Binds to the GitHub Environment of the same name — put required reviewers on `prod` here.
+    environment: ${{ github.event.inputs.environment }}
+    steps:
+      # NOTE: actions are tagged for readability. Pin them to full commit SHAs before granting this
+      # workflow a real deploy role — a workflow that can assume AWS credentials is a supply-chain target.
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+          cache: "npm"
+
+      - run: npm ci
+      - run: npm run build
+      - run: npm test # don't deploy a tree whose tests don't pass
+
+      - name: Configure AWS credentials (OIDC — no stored keys)
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          # A role ARN is not a secret; it's a repo *variable*. Its IAM trust policy limits which repo and
+          # branch may assume it, so there is no access key to leak.
+          role-to-assume: ${{ vars.AWS_DEPLOY_ROLE_ARN }}
+          aws-region: us-east-1
+
+      - name: Deploy
+        run: npx cdk deploy --require-approval never -c env=${{ github.event.inputs.environment }}
