@@ -71,10 +71,22 @@ describe("delivery + edge security", () => {
   });
 
   test("the ALB accepts no direct public traffic on port 80", () => {
-    // No ingress rule opens the ALB (or anything) to the whole internet on :80.
-    template().resourcePropertiesCountIs(
+    const t = template();
+    // No standalone ingress resource opens :80 to the whole internet...
+    t.resourcePropertiesCountIs(
       "AWS::EC2::SecurityGroupIngress",
       { CidrIp: "0.0.0.0/0", FromPort: 80 },
+      0,
+    );
+    // ...and no security group carries an *inline* 0.0.0.0/0:80 rule either — the form the ALB
+    // pattern uses when openListener is true, which the standalone check alone would miss.
+    t.resourcePropertiesCountIs(
+      "AWS::EC2::SecurityGroup",
+      {
+        SecurityGroupIngress: Match.arrayWith([
+          Match.objectLike({ CidrIp: "0.0.0.0/0", FromPort: 80 }),
+        ]),
+      },
       0,
     );
   });
