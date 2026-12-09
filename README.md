@@ -5,8 +5,9 @@ a secure, observable, CI/CD-delivered cloud service built from nothing but code.
 and legible: enough real infrastructure to show the full lifecycle, little enough to read in one sitting
 and tear down for pennies.
 
-> **Status:** M3 — network (VPC) + compute (Fargate/ALB) + data (Aurora Serverless v2) + delivery
-> (CloudFront + WAF, origin locked) + CI + tests. Observability lands in the milestone below.
+> **Status:** M4 — roadmap complete. Network (VPC) + compute (Fargate/ALB) + data (Aurora Serverless v2) +
+> delivery (CloudFront + WAF, origin locked) + observability (CloudWatch alarms, SNS, dashboard), all as
+> code, with CI and template tests on every layer.
 >
 > Deploy in **us-east-1** (the CloudFront-scoped WAF web ACL is a us-east-1 global resource).
 
@@ -40,8 +41,7 @@ flowchart TB
 
     classDef done fill:#dff5e1,stroke:#2e7d32;
     classDef planned fill:#f3f3f3,stroke:#9e9e9e,stroke-dasharray:4 3;
-    class vpc,public,private,ALB,FARGATE,DB,edge,CF done;
-    class OBS planned;
+    class vpc,public,private,ALB,FARGATE,DB,edge,CF,OBS done;
 ```
 
 Solid = built (edge + VPC + compute + data: CloudFront/WAF, ALB, Fargate service, Aurora Serverless v2).
@@ -106,7 +106,9 @@ teardown-safe (`RemovalPolicy.DESTROY`, no deletion protection), so destroy leav
 - **M3 — Delivery & edge security.** CloudFront in front of the ALB (viewers HTTPS, dynamic/uncached), a
   WAF web ACL rate-limiting per IP, the ALB locked to CloudFront's origin-facing range, and optional
   custom domain + ACM cert via context (`-c domainName=... -c certificateArn=...`). ✅
-- **M4 — Observability.** CloudWatch alarms + a dashboard, as code.
+- **M4 — Observability.** CloudWatch alarms (ALB 5xx, unhealthy targets [fail-closed], p95 latency, DB
+  connections) on one SNS topic, and a dashboard covering all four tiers, as code. Subscribe an email with
+  `-c alarmEmail=you@example.com`. ✅
 - **M5 — Delivery pipeline & docs.** CI deploy to a `dev` environment, parameterized `prod`, diagram polish.
 
 ## License

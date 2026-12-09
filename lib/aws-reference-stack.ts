@@ -4,6 +4,7 @@ import { Network } from "./network";
 import { Compute } from "./compute";
 import { Data } from "./data";
 import { Delivery } from "./delivery";
+import { Observability } from "./observability";
 
 /**
  * The reference stack. It composes the network foundation and the compute tier onto one VPC; later
@@ -25,7 +26,7 @@ export class AwsReferenceStack extends Stack {
     const compute = new Compute(this, "Compute", { vpc: network.vpc });
 
     // M2 — data: Aurora Serverless v2 in the private subnets, reachable only from the Fargate service.
-    new Data(this, "Data", { vpc: network.vpc, client: compute.service.service });
+    const data = new Data(this, "Data", { vpc: network.vpc, client: compute.service.service });
 
     // M3 — delivery + edge security: CloudFront + WAF (rate limiting) in front of the ALB, origin locked
     // to CloudFront. Optional custom domain + ACM cert come from context (domainName / certificateArn).
@@ -35,7 +36,14 @@ export class AwsReferenceStack extends Stack {
       certificateArn: this.node.tryGetContext("certificateArn"),
     });
 
-    // Later milestones build on the same VPC:
-    //   M4 observe  — CloudWatch alarms + a dashboard, as code
+    // M4 — observability: CloudWatch alarms (ALB 5xx, target health, latency, DB connections) on one SNS
+    // topic, and a dashboard covering all four tiers, as code. Subscribe an email with `-c alarmEmail=...`.
+    new Observability(this, "Observability", {
+      loadBalancer: compute.service.loadBalancer,
+      targetGroup: compute.service.targetGroup,
+      service: compute.service.service,
+      database: data.cluster,
+      alarmEmail: this.node.tryGetContext("alarmEmail"),
+    });
   }
 }
