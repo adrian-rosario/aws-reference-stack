@@ -20,34 +20,13 @@ with CDK, tested, and wired to CI, so the work can speak for itself.
 
 ## Architecture
 
-```mermaid
-flowchart TB
-    subgraph edge[Edge]
-        CF[CloudFront + WAF]
-    end
-    subgraph vpc[VPC - 2 AZs]
-        subgraph public[Public subnets]
-            ALB[Application Load Balancer]
-        end
-        subgraph private[Private subnets]
-            FARGATE[ECS Fargate service]
-            DB[(Aurora Serverless v2)]
-        end
-    end
-    OBS[CloudWatch alarms + dashboard]
+![Architecture: viewers reach CloudFront + WAF, which is the only thing allowed to reach a locked-down ALB in the public subnets; the ALB forwards to an ECS Fargate service in the private subnets, which reaches an Aurora Serverless v2 database over a security-group-locked connection; NAT provides egress, Secrets Manager holds the DB credentials, and CloudWatch alarms and a dashboard feed an SNS topic.](docs/architecture.svg)
 
-    CF --> ALB --> FARGATE --> DB
-    FARGATE -.metrics/logs.-> OBS
-
-    classDef done fill:#dff5e1,stroke:#2e7d32;
-    classDef planned fill:#f3f3f3,stroke:#9e9e9e,stroke-dasharray:4 3;
-    class vpc,public,private,ALB,FARGATE,DB,edge,CF,OBS done;
-```
-
-Solid = built (edge + VPC + compute + data: CloudFront/WAF, ALB, Fargate service, Aurora Serverless v2).
-Dashed = planned. Viewers reach only CloudFront (HTTPS); WAF rate-limits at the edge; the ALB's security
-group is locked to CloudFront's origin-facing range, so it can't be hit directly. Compute and data sit in
-private subnets, and the database accepts connections only from the Fargate service's security group.
+Viewers reach **only CloudFront** (HTTPS); **WAF** rate-limits at the edge; and the ALB's security group is
+locked to CloudFront's origin-facing range, so it **can't be hit directly** — no public `:80`. Compute and
+data sit in private subnets with NAT-only egress; the **database accepts connections solely from the Fargate
+service's security group**, with its credentials generated into Secrets Manager (never the repo). CloudWatch
+alarms (including a fail-closed health alarm) and a dashboard cover every tier and notify through one SNS topic.
 
 ### Design decisions
 
