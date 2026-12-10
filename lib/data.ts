@@ -31,7 +31,10 @@ export class Data extends Construct {
 
     this.cluster = new rds.DatabaseCluster(this, "Cluster", {
       engine: rds.DatabaseClusterEngine.auroraPostgres({
-        version: rds.AuroraPostgresEngineVersion.VER_16_6,
+        // Pin a version AWS actually serves (verified with `aws rds describe-db-engine-versions`):
+        // 16.6 exists in the CDK enum but AWS only offers it as "16.6-limitless", so a plain cluster
+        // can't deploy it. 16.8 is a standard, Serverless-v2-capable version that is actually available.
+        version: rds.AuroraPostgresEngineVersion.VER_16_8,
       }),
       vpc: props.vpc,
       vpcSubnets: { subnetType: ec2.SubnetType.PRIVATE_WITH_EGRESS },

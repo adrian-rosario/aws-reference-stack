@@ -1,4 +1,4 @@
-import { Stack, StackProps, Tags } from "aws-cdk-lib";
+import { CfnOutput, Stack, StackProps, Tags } from "aws-cdk-lib";
 import { Construct } from "constructs";
 import { Network } from "./network";
 import { Compute } from "./compute";
@@ -43,11 +43,17 @@ export class AwsReferenceStack extends Stack {
 
     // M3 — delivery + edge security: CloudFront + WAF (rate limiting) in front of the ALB, origin locked
     // to CloudFront. Optional custom domain + ACM cert come from context (domainName / certificateArn).
-    new Delivery(this, "Delivery", {
+    const delivery = new Delivery(this, "Delivery", {
       loadBalancer: compute.service.loadBalancer,
       rateLimitPer5Min: config.rateLimitPer5Min,
       domainName: this.node.tryGetContext("domainName"),
       certificateArn: this.node.tryGetContext("certificateArn"),
+    });
+
+    // The real front door. (The ALB's own URL is intentionally unreachable — it only accepts CloudFront.)
+    new CfnOutput(this, "SiteUrl", {
+      description: "Public URL — CloudFront is the only way in; the ALB is locked to its origin range.",
+      value: `https://${delivery.distribution.distributionDomainName}`,
     });
 
     // M4 — observability: CloudWatch alarms (ALB 5xx, target health, latency, DB connections) on one SNS
