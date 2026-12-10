@@ -103,9 +103,6 @@ manual `workflow_dispatch` that picks the environment, runs build + tests, then 
 4. Before production use, pin the workflow's actions to commit SHAs (a workflow that can assume AWS
    credentials is a supply-chain target — noted in the workflow).
 
-> _Deployed-stack screenshot (the `*-overview` CloudWatch dashboard) goes in `docs/` after the first real
-> deploy — captured, not mocked._
-
 ## Roadmap
 
 - **M0 — Network foundation.** VPC (2 AZs, public + private), cost knob, CI, template tests. ✅
